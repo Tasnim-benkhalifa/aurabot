@@ -95,7 +95,9 @@ def chat(q: Question, request: Request):
         passages = json.loads((dossier / "metadata.json").read_text(encoding="utf-8"))
         _, ids = index.search(embed(question).reshape(1, -1), min(4, index.ntotal))
         trouves = [passages[i] for i in ids[0]]
-        reponse = repondre(question, trouves)
+        # la page d'accueil donne la vue d'ensemble (totaux, catégories)
+        contexte = trouves if passages[0] in trouves else [passages[0], *trouves]
+        reponse = repondre(question, contexte)
     except Exception as e:
         print("Erreur chat :", e)
         raise HTTPException(503, "Service momentanément indisponible")
@@ -104,7 +106,8 @@ def chat(q: Question, request: Request):
         memory.ajouter(q.site_id, q.session_id, q.message, reponse)
 
     sources = [] if any(f in reponse for f in FALLBACKS.values()) else list(
-        {p["url"]: {"title": p["title"], "url": p["url"]} for p in trouves}.values())
+        {p["url"]: {"title": " ".join(p["title"].split()), "url": p["url"]}
+         for p in trouves}.values())[:3]
     return {"answer": reponse, "sources": sources}
 
 
