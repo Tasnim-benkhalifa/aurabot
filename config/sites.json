@@ -11,6 +11,12 @@
       "name": "Demo Hotel",
       "url": "https://tasnim-demo-hotel.onrender.com",
       "origin": "https://tasnim-demo-hotel.onrender.com"
+    },
+    {
+      "site_id": "site_003",
+      "name": "Books to Scrape",
+      "url": "https://books.toscrape.com",
+      "origin": "https://books.toscrape.com"
     }
   ]
 }

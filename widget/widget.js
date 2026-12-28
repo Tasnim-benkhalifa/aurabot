@@ -16,6 +16,19 @@
   };
   if (!sessionId) enregistrer(nouvelId());
 
+  const TEXTES = {
+    fr: { accueil: "Bonjour ! Posez-moi une question sur ce site.", saisie: "Votre question...",
+      nouveau: "Nouvelle conversation", envoyer: "Envoyer", ouvrir: "Ouvrir le chat",
+      erreur: "Service indisponible, réessayez dans un instant." },
+    en: { accueil: "Hello! Ask me a question about this website.", saisie: "Your question...",
+      nouveau: "New conversation", envoyer: "Send", ouvrir: "Open chat",
+      erreur: "Service unavailable, please try again shortly." },
+    ar: { accueil: "مرحبا! اطرح سؤالا حول هذا الموقع.", saisie: "سؤالك...",
+      nouveau: "محادثة جديدة", envoyer: "إرسال", ouvrir: "فتح المحادثة",
+      erreur: "الخدمة غير متوفرة، حاول مرة أخرى بعد قليل." },
+  };
+  const t = TEXTES[(navigator.language || "fr").slice(0, 2)] || TEXTES.fr;
+
   const host = document.createElement("div");
   document.body.appendChild(host);
   const root = host.attachShadow({ mode: "open" });
@@ -45,14 +58,14 @@
         padding: 0 14px; cursor: pointer; }
     </style>
     <div id="fenetre" hidden>
-      <header><span>AuraBot</span><button id="nouveau">Nouvelle conversation</button></header>
+      <header><span>AuraBot</span><button id="nouveau">${t.nouveau}</button></header>
       <div id="messages"></div>
       <div id="saisie">
-        <input maxlength="500" placeholder="Votre question...">
-        <button id="envoyer" aria-label="Envoyer">➤</button>
+        <input maxlength="500" dir="auto" placeholder="${t.saisie}">
+        <button id="envoyer" aria-label="${t.envoyer}">➤</button>
       </div>
     </div>
-    <button id="bulle" aria-label="Ouvrir le chat">💬</button>`;
+    <button id="bulle" aria-label="${t.ouvrir}">💬</button>`;
 
   const $ = (s) => root.querySelector(s);
   const fenetre = $("#fenetre"), messages = $("#messages"), champ = $("input");
@@ -60,13 +73,14 @@
   function ajouter(texte, classe = "") {
     const div = document.createElement("div");
     div.className = "msg " + classe;
+    div.dir = "auto";
     div.textContent = texte;
     messages.appendChild(div);
     messages.scrollTop = messages.scrollHeight;
     return div;
   }
 
-  const accueil = () => ajouter("Bonjour ! Posez-moi une question sur ce site.");
+  const accueil = () => ajouter(t.accueil);
 
   let occupe = false;
   async function envoyer() {
@@ -92,7 +106,7 @@
         bot.appendChild(a);
       }
     } catch {
-      bot.textContent = "Service indisponible, réessayez dans un instant.";
+      bot.textContent = t.erreur;
     }
     occupe = false;
     messages.scrollTop = messages.scrollHeight;

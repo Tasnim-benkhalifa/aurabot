@@ -11,7 +11,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from app import memory
-from app.llm import FALLBACK, reformuler, repondre
+from app.llm import FALLBACKS, reformuler, repondre
 from app.rag import DATA, embed
 import re
 from difflib import get_close_matches
@@ -80,7 +80,10 @@ def chat(q: Question, request: Request):
         raise HTTPException(403, "Origine non autorisée")
 
     if est_salutation(q.message):
-        return {"answer": "Bonjour ! Que souhaitez-vous savoir sur ce site ?", "sources": []}
+        anglais = simplifier(q.message) in {simplifier(m) for m in ("hello", "hey", "hi")}
+        accueil = ("Hello! What would you like to know about this website?" if anglais
+                   else "Bonjour ! Que souhaitez-vous savoir sur ce site ?")
+        return {"answer": accueil, "sources": []}
 
     
     try:
@@ -100,7 +103,7 @@ def chat(q: Question, request: Request):
     if q.session_id:
         memory.ajouter(q.site_id, q.session_id, q.message, reponse)
 
-    sources = [] if FALLBACK in reponse else list(
+    sources = [] if any(f in reponse for f in FALLBACKS.values()) else list(
         {p["url"]: {"title": p["title"], "url": p["url"]} for p in trouves}.values())
     return {"answer": reponse, "sources": sources}
 
