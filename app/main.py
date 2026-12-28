@@ -1,16 +1,20 @@
 import json
-from pathlib import Path
 import os
+import time
+from collections import defaultdict
+from pathlib import Path
 
 import faiss
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from app.llm import FALLBACK, repondre
+from app import memory
+from app.llm import FALLBACK, reformuler, repondre
 from app.rag import DATA, embed
-from fastapi.responses import FileResponse, HTMLResponse
-
+import re
+from difflib import get_close_matches
 
 config = json.loads(Path("config/sites.json").read_text(encoding="utf-8-sig"))
 SITES = {s["site_id"]: s for s in config["sites"]}
@@ -25,11 +29,8 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
-import time
-from collections import defaultdict
-from fastapi.responses import JSONResponse
 
-historique = defaultdict(list)
+requetes = defaultdict(list)
 
 
 @app.middleware("http")
@@ -37,16 +38,31 @@ async def limiter(request: Request, call_next):
     if request.url.path == "/api/chat" and request.method == "POST":
         ip = request.headers.get("x-forwarded-for", request.client.host).split(",")[0]
         now = time.time()
-        historique[ip] = [t for t in historique[ip] if now - t < 60]
-        if len(historique[ip]) >= 10:
+        requetes[ip] = [t for t in requetes[ip] if now - t < 60]
+        if len(requetes[ip]) >= 10:
             return JSONResponse({"detail": "Trop de requêtes"}, status_code=429)
-        historique[ip].append(now)
+        requetes[ip].append(now)
     return await call_next(request)
+
+
+def simplifier(texte):
+    lettres = re.sub(r"[^\w\s]", "", texte.lower()).strip()
+    return re.sub(r"(.)\1+", r"\1", lettres)  # saluuut -> salut
+
+
+SALUTATIONS = {simplifier(mot) for mot in (
+    "salut", "slt", "bonjour", "bjr", "bnjr", "bonsoir", "bsr", "coucou", "cc",
+    "hello", "hey", "hi", "salam", "slm", "aslema", "ahla")}
+
+
+def est_salutation(message):
+    return bool(get_close_matches(simplifier(message), SALUTATIONS, n=1, cutoff=0.8))
 
 
 class Question(BaseModel):
     site_id: str
     message: str = Field(min_length=1, max_length=500)
+    session_id: str | None = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9-]+$")
 
 
 @app.get("/health")
@@ -63,21 +79,30 @@ def chat(q: Question, request: Request):
     if origin and origin not in [site["origin"], *LOCAL]:
         raise HTTPException(403, "Origine non autorisée")
 
+    if est_salutation(q.message):
+        return {"answer": "Bonjour ! Que souhaitez-vous savoir sur ce site ?", "sources": []}
+
+    
     try:
+        historique = memory.historique(q.site_id, q.session_id) if q.session_id else []
+        question = reformuler(q.message, historique)
+
         dossier = DATA / q.site_id
         index = faiss.read_index(str(dossier / "index.faiss"))
         passages = json.loads((dossier / "metadata.json").read_text(encoding="utf-8"))
-        _, ids = index.search(embed(q.message).reshape(1, -1), min(4, index.ntotal))
+        _, ids = index.search(embed(question).reshape(1, -1), min(4, index.ntotal))
         trouves = [passages[i] for i in ids[0]]
-        reponse = repondre(q.message, trouves)
+        reponse = repondre(question, trouves)
     except Exception as e:
         print("Erreur chat :", e)
         raise HTTPException(503, "Service momentanément indisponible")
 
+    if q.session_id:
+        memory.ajouter(q.site_id, q.session_id, q.message, reponse)
+
     sources = [] if FALLBACK in reponse else list(
         {p["url"]: {"title": p["title"], "url": p["url"]} for p in trouves}.values())
     return {"answer": reponse, "sources": sources}
-
 
 
 @app.get("/widget.js")
