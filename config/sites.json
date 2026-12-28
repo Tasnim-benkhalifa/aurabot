@@ -4,19 +4,35 @@
       "site_id": "site_001",
       "name": "Demo School",
       "url": "https://tasnim-demo-school.onrender.com",
-      "origin": "https://tasnim-demo-school.onrender.com"
+      "origin": "https://tasnim-demo-school.onrender.com",
+      "active": true,
+      "color": "#123c69",
+      "welcome": "",
+      "questions": [
+        "Quels sont les frais de scolarité ?",
+        "Quelles formations proposez-vous ?",
+        "Quand sont ouvertes les inscriptions ?"
+      ]
     },
     {
       "site_id": "site_002",
       "name": "Demo Hotel",
       "url": "https://tasnim-demo-hotel.onrender.com",
-      "origin": "https://tasnim-demo-hotel.onrender.com"
+      "origin": "https://tasnim-demo-hotel.onrender.com",
+      "active": true,
+      "color": "#0f766e",
+      "welcome": "",
+      "questions": []
     },
     {
       "site_id": "site_003",
       "name": "Books to Scrape",
       "url": "https://books.toscrape.com",
-      "origin": "https://books.toscrape.com"
+      "origin": "https://books.toscrape.com",
+      "active": true,
+      "color": "",
+      "welcome": "",
+      "questions": []
     }
   ]
 }

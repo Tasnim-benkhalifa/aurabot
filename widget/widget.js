@@ -19,19 +19,19 @@
   const TEXTES = {
     fr: { accueil: "Bonjour ! Posez-moi une question sur ce site.", saisie: "Votre question...",
       nouveau: "Nouvelle conversation", envoyer: "Envoyer", ouvrir: "Ouvrir le chat",
-      erreur: "Service indisponible, réessayez dans un instant." },
+      erreur: "Service indisponible, réessayez dans un instant.", desactive: "Ce chatbot est désactivé." },
     en: { accueil: "Hello! Ask me a question about this website.", saisie: "Your question...",
       nouveau: "New conversation", envoyer: "Send", ouvrir: "Open chat",
-      erreur: "Service unavailable, please try again shortly." },
+      erreur: "Service unavailable, please try again shortly.", desactive: "This chatbot is disabled." },
     ar: { accueil: "مرحبا! اطرح سؤالا حول هذا الموقع.", saisie: "سؤالك...",
       nouveau: "محادثة جديدة", envoyer: "إرسال", ouvrir: "فتح المحادثة",
-      erreur: "الخدمة غير متوفرة، حاول مرة أخرى بعد قليل." },
+      erreur: "الخدمة غير متوفرة، حاول مرة أخرى بعد قليل.", desactive: "المساعد غير مفعل." },
   };
   const t = TEXTES[(navigator.language || "fr").slice(0, 2)] || TEXTES.fr;
 
   // Personnalisation facultative par site (attributs data-* de la balise <script>)
   const titre = script.dataset.title || "AuraBot";
-  const couleur = script.dataset.color || "";
+  let couleur = script.dataset.color || "";
   let suggestions = (script.dataset.questions || "")
     .split("|").map((q) => q.trim()).filter(Boolean).slice(0, 4);
 
@@ -80,7 +80,10 @@
   const fenetre = $("#fenetre"), messages = $("#messages"), champ = $("input");
 
   $("#titre").textContent = titre;
-  if (couleur && CSS.supports("color", couleur)) host.style.setProperty("--c", couleur);
+  const colorer = () => {
+    if (couleur && CSS.supports("color", couleur)) host.style.setProperty("--c", couleur);
+  };
+  colorer();
 
   function ajouter(texte, classe = "") {
     const div = document.createElement("div");
@@ -92,8 +95,9 @@
     return div;
   }
 
+  let accueilServeur = "";
   function accueil() {
-    ajouter(script.dataset.welcome || t.accueil);
+    ajouter(script.dataset.welcome || accueilServeur || t.accueil);
     for (const question of suggestions) {
       const bouton = document.createElement("button");
       bouton.className = "suggestion";
@@ -121,6 +125,7 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ site_id: siteId, message: question, session_id: sessionId }),
       });
+      if (r.status === 403) { bot.textContent = t.desactive; occupe = false; return; }
       if (!r.ok) throw new Error(r.status);
       const data = await r.json();
       bot.textContent = data.answer;
@@ -154,6 +159,9 @@
     .then((r) => (r.ok ? r.json() : null))
     .then((config) => {
       if (!config) return;
+      if (config.active === false) { host.remove(); return; }
+      if (!couleur) { couleur = config.color; colorer(); }
+      accueilServeur = config.welcome;
       if (!script.dataset.title) $("#titre").textContent = config.title;
       if (!suggestions.length) suggestions = config.questions;
       if (!messages.querySelector(".moi")) {

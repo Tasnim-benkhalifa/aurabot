@@ -1,3 +1,5 @@
+import ipaddress
+import socket
 import sys
 from urllib.parse import urljoin, urldefrag, urlparse
 
@@ -14,6 +16,18 @@ def normaliser(url):
     return url
 
 
+def url_publique(url):
+    """Refuse les adresses locales ou privées (protection contre les requêtes vers le réseau interne)."""
+    try:
+        morceaux = urlparse(url)
+        if morceaux.scheme not in ("http", "https") or not morceaux.hostname or morceaux.username:
+            return False
+        adresses = socket.getaddrinfo(morceaux.hostname, morceaux.port or 443)
+        return all(ipaddress.ip_address(a[4][0]).is_global for a in adresses)
+    except (ValueError, OSError):
+        return False
+
+
 def crawl(start_url, max_pages=30):
     host = urlparse(start_url).netloc
     a_visiter, vues, pages = [normaliser(start_url)], set(), []
@@ -23,6 +37,9 @@ def crawl(start_url, max_pages=30):
         if url in vues:
             continue
         vues.add(url)
+        if not url_publique(url):
+            print("Adresse refusée :", url)
+            continue
 
         try:
             r = requests.get(url, timeout=60, allow_redirects=False)
