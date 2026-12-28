@@ -2,11 +2,16 @@
   {
     "url": "https://tasnim-demo-school.onrender.com/",
     "title": "Demo School",
-    "text": "Demo School Nous proposons des formations en informatique, en data et en design. Les inscriptions sont ouvertes du 1er juin au 15 septembre."
+    "text": "Apprenez les métiers du numérique Nous proposons des formations en informatique, en data et en design, avec des projets pratiques chaque semestre. Admission et frais Pourquoi nous choisir Petits groupes Chaque classe compte au maximum 25 étudiants. Projets réels Un projet en équipe est réalisé chaque semestre. Stages Un stage en entreprise est obligatoire en dernière année. La vie à l’école Bibliothèque La bibliothèque est ouverte du lundi au vendredi de 8h à 18h. Clubs Les étudiants peuvent rejoindre les clubs robotique, photo et entrepreneuriat."
+  },
+  {
+    "url": "https://tasnim-demo-school.onrender.com/formations.html",
+    "title": "Formations",
+    "text": "Nos formations Trois parcours, chacun d’une durée de 3 ans. Admission et frais Parcours Informatique Durée 3 ans. Programmation, bases de données, réseaux et développement web. Data Durée 3 ans. Statistiques, Python, visualisation et apprentissage automatique. Design Durée 3 ans. Design d’interfaces, identité visuelle et prototypage. Organisation Langues Les cours sont donnés en français et en anglais. Rythme Les cours ont lieu du lundi au vendredi. La rentrée a lieu début octobre."
   },
   {
     "url": "https://tasnim-demo-school.onrender.com/infos.html",
-    "title": "Frais et contact",
-    "text": "Frais et contact Les frais de scolarité sont de 4500 dinars par an, payables en 3 tranches. Contact : contact@demo-school.example."
+    "title": "Admission et frais",
+    "text": "Admission et frais Tout pour préparer votre inscription. Admission et frais Admission Inscriptions Les inscriptions sont ouvertes du 1er juin au 15 septembre. Conditions Le baccalauréat est requis. L’admission se fait sur dossier et entretien. Dossier Pièces à fournir : relevés de notes, copie du diplôme et deux photos. Frais et contact Frais de scolarité Les frais de scolarité sont de 4500 dinars par an, payables en 3 tranches. Bourses Une réduction de 20 % est accordée aux étudiants ayant une mention très bien au baccalauréat. Contact Contact : contact@demo-school.example. Le secrétariat répond du lundi au vendredi de 9h à 17h."
   }
 ]

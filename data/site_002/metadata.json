@@ -2,11 +2,16 @@
   {
     "url": "https://tasnim-demo-hotel.onrender.com/",
     "title": "Demo Hotel",
-    "text": "Demo Hotel Notre hôtel propose des chambres simples, doubles et des suites. Le petit-déjeuner est servi de 7h à 10h30."
+    "text": "Un séjour calme, des services simples Notre hôtel propose des chambres simples, doubles et des suites, à 10 minutes à pied de la plage. Services et contact Votre séjour Petit-déjeuner Le petit-déjeuner est servi de 7h à 10h30. Il est inclus dans le prix de la chambre. Restaurant Le restaurant sert le dîner de 19h à 22h30, avec des plats végétariens. Plage La plage est à 10 minutes à pied."
+  },
+  {
+    "url": "https://tasnim-demo-hotel.onrender.com/chambres.html",
+    "title": "Chambres et tarifs",
+    "text": "Chambres et tarifs Des prix par nuit, petit-déjeuner inclus. Services et contact Nos chambres Chambre simple 180 dinars par nuit, pour 1 personne. Wi-Fi, climatisation et télévision. Chambre double 260 dinars par nuit, pour 2 personnes. Wi-Fi, climatisation, télévision et balcon. Suite 420 dinars par nuit, jusqu’à 4 personnes. Wi-Fi, climatisation, minibar, salon et vue sur mer. Conditions Arrivée et départ L’arrivée se fait à partir de 14h et le départ avant 12h. Annulation L’annulation est gratuite jusqu’à 48 heures avant l’arrivée. Animaux Les animaux ne sont pas acceptés."
   },
   {
     "url": "https://tasnim-demo-hotel.onrender.com/infos.html",
     "title": "Services et contact",
-    "text": "Services et contact La réception est ouverte 24h/24. L'hôtel dispose d'une piscine et d'un parking gratuit. Contact : reservation@demo-hotel.example."
+    "text": "Services et contact Tout ce qu’il faut savoir avant votre arrivée. Services et contact Services Réception La réception est ouverte 24h/24. Piscine La piscine est ouverte de 9h à 19h. Parking L’hôtel dispose d’un parking gratuit. Navette Une navette vers l’aéroport est proposée pour 40 dinars, sur réservation. Contact Réservation Contact : reservation@demo-hotel.example."
   }
 ]
