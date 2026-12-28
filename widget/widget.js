@@ -32,7 +32,7 @@
   // Personnalisation facultative par site (attributs data-* de la balise <script>)
   const titre = script.dataset.title || "AuraBot";
   const couleur = script.dataset.color || "";
-  const suggestions = (script.dataset.questions || "")
+  let suggestions = (script.dataset.questions || "")
     .split("|").map((q) => q.trim()).filter(Boolean).slice(0, 4);
 
   const host = document.createElement("div");
@@ -148,4 +148,18 @@
   $("#envoyer").onclick = envoyer;
   champ.onkeydown = (e) => { if (e.key === "Enter") envoyer(); };
   accueil();
+
+  // Valeurs automatiques du serveur ; les attributs data-* restent prioritaires
+  fetch(api + "/api/config/" + encodeURIComponent(siteId))
+    .then((r) => (r.ok ? r.json() : null))
+    .then((config) => {
+      if (!config) return;
+      if (!script.dataset.title) $("#titre").textContent = config.title;
+      if (!suggestions.length) suggestions = config.questions;
+      if (!messages.querySelector(".moi")) {
+        messages.replaceChildren();
+        accueil();
+      }
+    })
+    .catch(() => {});
 })();

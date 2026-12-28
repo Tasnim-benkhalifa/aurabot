@@ -111,6 +111,16 @@ def chat(q: Question, request: Request):
     return {"answer": reponse, "sources": sources}
 
 
+@app.get("/api/config/{site_id}")
+def configuration(site_id: str):
+    site = SITES.get(site_id)
+    if site is None:
+        raise HTTPException(404, "Site inconnu")
+    fichier = DATA / site_id / "profile.json"
+    profil = json.loads(fichier.read_text(encoding="utf-8")) if fichier.exists() else {}
+    return {"title": f"Assistant {site['name']}", "questions": profil.get("questions", [])}
+
+
 @app.get("/widget.js")
 def widget():
     return FileResponse("widget/widget.js", media_type="text/javascript")

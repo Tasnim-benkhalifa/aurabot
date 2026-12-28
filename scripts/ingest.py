@@ -4,6 +4,7 @@ from pathlib import Path
 
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
+from app.profil import generer_profil
 from app.rag import construire_index
 from app.scraper import crawl
 
@@ -16,3 +17,7 @@ if site is None:
 pages = crawl(site["url"])
 total = construire_index(site_id, pages)
 print(f"{site['name']} : {len(pages)} pages, {total} passages indexés")
+try:
+    print("Questions suggérées :", generer_profil(site_id))
+except Exception as e:  # l'index reste utilisable sans les questions
+    print("Questions non générées :", e)
