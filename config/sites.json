@@ -1,0 +1,16 @@
+{
+  "sites": [
+    {
+      "site_id": "site_001",
+      "name": "Demo School",
+      "url": "https://tasnim-demo-school.onrender.com",
+      "origin": "https://tasnim-demo-school.onrender.com"
+    },
+    {
+      "site_id": "site_002",
+      "name": "Demo Hotel",
+      "url": "https://tasnim-demo-hotel.onrender.com",
+      "origin": "https://tasnim-demo-hotel.onrender.com"
+    }
+  ]
+}
