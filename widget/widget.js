@@ -111,6 +111,37 @@
     }
   }
 
+  // Historique gardé dans l'onglet : il survit au rechargement et au changement de page
+  const cleHistorique = "aurabot_historique_" + siteId;
+  let historique = [];
+  try {
+    const sauvegarde = JSON.parse(sessionStorage.getItem(cleHistorique));
+    if (Array.isArray(sauvegarde)) historique = sauvegarde;
+  } catch {}
+  function memoriser() {
+    historique = historique.slice(-40);
+    try { sessionStorage.setItem(cleHistorique, JSON.stringify(historique)); } catch {}
+  }
+
+  function ajouterSources(bulle, sources) {
+    for (const s of sources) {
+      if (!/^https?:\/\//i.test(s.url)) continue;
+      const a = document.createElement("a");
+      a.href = s.url;
+      a.textContent = "↗ " + s.title;
+      bulle.appendChild(a);
+    }
+  }
+
+  function afficher() {
+    messages.replaceChildren();
+    accueil();
+    for (const echange of historique) {
+      ajouter(echange.question, "moi");
+      ajouterSources(ajouter(echange.reponse), echange.sources);
+    }
+  }
+
   let occupe = false;
   async function envoyer() {
     const question = champ.value.trim();
@@ -129,12 +160,9 @@
       if (!r.ok) throw new Error(r.status);
       const data = await r.json();
       bot.textContent = data.answer;
-      for (const s of data.sources) {
-        const a = document.createElement("a");
-        a.href = s.url;
-        a.textContent = "↗ " + s.title;
-        bot.appendChild(a);
-      }
+      ajouterSources(bot, data.sources);
+      historique.push({ question, reponse: data.answer, sources: data.sources });
+      memoriser();
     } catch {
       bot.textContent = t.erreur;
     }
@@ -145,14 +173,15 @@
   $("#nouveau").onclick = () => {
     if (occupe) return;
     enregistrer(nouvelId());
-    messages.replaceChildren();
-    accueil();
+    historique = [];
+    memoriser();
+    afficher();
     champ.focus();
   };
   $("#bulle").onclick = () => { fenetre.hidden = !fenetre.hidden; champ.focus(); };
   $("#envoyer").onclick = envoyer;
   champ.onkeydown = (e) => { if (e.key === "Enter") envoyer(); };
-  accueil();
+  afficher();
 
   // Valeurs automatiques du serveur ; les attributs data-* restent prioritaires
   fetch(api + "/api/config/" + encodeURIComponent(siteId))
@@ -164,10 +193,7 @@
       accueilServeur = config.welcome;
       if (!script.dataset.title) $("#titre").textContent = config.title;
       if (!suggestions.length) suggestions = config.questions;
-      if (!messages.querySelector(".moi")) {
-        messages.replaceChildren();
-        accueil();
-      }
+      if (!occupe) afficher();
     })
     .catch(() => {});
 })();

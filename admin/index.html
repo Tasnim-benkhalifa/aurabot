@@ -230,9 +230,10 @@
     }));
     $("#liste").replaceChildren(...sites.map(carte));
 
-    if (sites.some((s) => ["en_cours", "en_attente"].includes(s.indexation.etat))) {
-      minuterie = setTimeout(charger, 1000);
-    }
+    // actualisation automatique : chaque seconde pendant une indexation, sinon toutes les 5 s
+    const enCours = sites.some((s) => ["en_cours", "en_attente"].includes(s.indexation.etat));
+    clearTimeout(minuterie);
+    minuterie = setTimeout(charger, enCours ? 1000 : 5000);
     return true;
   }
 
