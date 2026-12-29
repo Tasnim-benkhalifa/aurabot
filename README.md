@@ -44,4 +44,6 @@ Clé côté serveur, origines autorisées, limite de 10 requêtes/minute, affich
 - Premier appel lent sur l'offre gratuite.
 
 ## Évaluation
-Score : à compléter après `python scripts/evaluate.py`
+Score : X/17 sur les deux sites de démonstration, mesuré avec `python scripts/evaluate.py` contre l'API en ligne.
+Les tests vérifient la présence d'un mot attendu dans la réponse. Les tests automatiques
+du tableau de bord se lancent avec `python -m pytest tests`.
