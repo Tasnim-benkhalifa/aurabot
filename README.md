@@ -21,8 +21,10 @@ Créer, modifier, supprimer, activer ou désactiver un chatbot, suivre et relanc
 **Statistiques :** conversations, messages, temps moyen côté serveur et échecs, mesurés à partir
 des requêtes réelles. Les textes ne sont pas enregistrés.
 
-**Persistance :** les changements sont écrits dans des fichiers. Sur l'offre gratuite de Render,
-ils sont perdus au redémarrage ou au redéploiement ; une base de données est l'étape suivante.
+## Base de données
+`DATABASE_URL` définie : PostgreSQL (chatbots, index, questions, statistiques conservés).
+Absente : SQLite dans `data/aurabot.db`. Au premier démarrage, `config/sites.json` et `data/`
+sont importés une seule fois. Ensuite la base fait foi : réindexez depuis `/admin`.
 
 ## Ajouter un site en ligne de commande
 1. L'ajouter dans `config/sites.json`.

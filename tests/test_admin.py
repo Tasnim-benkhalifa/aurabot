@@ -12,10 +12,12 @@ import pytest
 RACINE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RACINE))
 os.environ.setdefault("GEMINI_API_KEY", "cle-de-test")
+# Les tests n'utilisent jamais la base de votre .env
+os.environ["DATABASE_URL"] = "sqlite://"
 
 from fastapi.testclient import TestClient
 
-from app import admin, indexation, main, rag, registre, scraper
+from app import admin, db, indexation, main, rag, registre, scraper, stats
 
 AUTH = {"Authorization": "Bearer mot-de-passe-test"}
 
@@ -40,6 +42,15 @@ def client(tmp_path, monkeypatch):
     config.write_text(json.dumps(reglages), encoding="utf-8")
     shutil.copytree(RACINE / "admin", tmp_path / "admin")
     monkeypatch.chdir(tmp_path)
+    base = os.getenv("TEST_DATABASE_URL")  # facultatif : base PostgreSQL JETABLE, vidée à chaque test
+    monkeypatch.setenv("DATABASE_URL", base or f"sqlite:///{(tmp_path / 'test.db').as_posix()}")
+    db._moteurs.clear()
+    rag._cache.clear()
+    if base:
+        from sqlalchemy import create_engine
+        nettoyage = create_engine(db.adresse())
+        db.tables.drop_all(nettoyage)
+        nettoyage.dispose()
     monkeypatch.setenv("ADMIN_TOKEN", "mot-de-passe-test")
     dimension = rag.charger_index("site_001")[0].d
     vecteur = np.ones(dimension, dtype="float32") / np.sqrt(dimension)
@@ -96,7 +107,7 @@ def test_cycle_complet(client):
     assert client.get(f"/api/config/{sid}").json()["title"] == "Assistant Renommé"
     assert client.delete(f"/api/admin/sites/{sid}", headers=AUTH).status_code == 204
     assert question(client, sid).status_code == 404
-    assert not (registre.DATA / sid).exists()
+    assert registre.lire(sid, "passages") is None
 
 
 def test_desactivation_verifiee_par_le_serveur(client):
@@ -167,3 +178,15 @@ def test_progression(client, monkeypatch):
                         lambda s, etat, **i: (etapes.append(i.get("etape")), noter(s, etat, **i)))
     client.post("/api/admin/sites/site_001/reindexer", headers=AUTH)
     assert etapes == [None, "exploration", "embeddings", "faiss", "questions", "fin"]
+
+
+def test_les_donnees_survivent_au_redemarrage(client):
+    sid = creer(client).json()["site_id"]
+    client.delete("/api/admin/sites/site_002", headers=AUTH)
+    client.post("/api/chat", json={"site_id": sid, "message": "Tarifs ?", "session_id": "a"})
+    db._moteurs.clear()  # comme un redémarrage : seuls les enregistrements de la base restent
+    rag._cache.clear()
+    ids = [s["site_id"] for s in registre.lister()]
+    assert sid in ids and "site_002" not in ids  # pas de réimport des fichiers
+    assert question(client, sid).status_code == 200
+    assert stats.resumer()[sid]["messages"] == 2

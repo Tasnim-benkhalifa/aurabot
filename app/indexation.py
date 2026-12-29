@@ -27,7 +27,7 @@ def indexer(site_id):
         pages = crawl(site["url"])
         total = construire_index(site_id, pages, progres)  # en cas d'échec, l'ancien index reste
         progres("questions")
-        (registre.DATA / site_id / "profile.json").unlink(missing_ok=True)
+        registre.ecrire(site_id, profil=None)
         try:
             generer_profil(site_id)
         except Exception as e:  # l'index reste utilisable sans les questions

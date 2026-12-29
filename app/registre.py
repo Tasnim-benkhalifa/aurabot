@@ -1,43 +1,26 @@
-"""Liste des chatbots (config/sites.json) et état d'indexation de chacun."""
-import json
-import os
+"""Chatbots, connaissances et état d'indexation, enregistrés dans la base."""
 import re
 import secrets
-import shutil
 import threading
 from datetime import datetime, timezone
-from pathlib import Path
 from urllib.parse import urlparse
 
-CONFIG = Path("config/sites.json")
-DATA = Path("data")
+from sqlalchemy import delete, func, insert, select, update
+
+from app.db import chatbots, connaissances, moteur
+
 ID_VALIDE = re.compile(r"^site_[a-z0-9]{1,16}$")
 _verrou = threading.RLock()
 
 
-def _ecrire(chemin, contenu):
-    """Écriture atomique : le fichier n'est jamais à moitié écrit."""
-    chemin.parent.mkdir(parents=True, exist_ok=True)
-    temporaire = chemin.with_name(chemin.name + ".tmp")
-    temporaire.write_text(json.dumps(contenu, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(temporaire, chemin)
-
-
-def _lire(chemin, defaut):
-    try:
-        return json.loads(chemin.read_text(encoding="utf-8-sig"))
-    except FileNotFoundError:
-        return defaut
-
-
 def lister():
-    with _verrou:
-        sites = _lire(CONFIG, {"sites": []})["sites"]
-    return [{"active": True, **s} for s in sites]
+    with moteur().connect() as cnx:
+        return cnx.execute(select(chatbots.c.config).order_by(chatbots.c.position)).scalars().all()
 
 
 def trouver(site_id):
-    return next((s for s in lister() if s["site_id"] == site_id), None)
+    with moteur().connect() as cnx:
+        return cnx.execute(select(chatbots.c.config).where(chatbots.c.site_id == site_id)).scalar()
 
 
 def origine(url):
@@ -46,52 +29,68 @@ def origine(url):
 
 
 def creer(champs):
-    with _verrou:
-        sites = lister()
-        # identifiant aléatoire : un site supprimé n'est jamais « recyclé »
-        site_id = "site_" + secrets.token_hex(4)
-        site = {"site_id": site_id, **champs, "origin": origine(champs["url"])}
-        _ecrire(CONFIG, {"sites": sites + [site]})
+    # identifiant aléatoire : un site supprimé n'est jamais « recyclé »
+    site_id = "site_" + secrets.token_hex(4)
+    site = {"site_id": site_id, **champs, "origin": origine(champs["url"])}
+    with _verrou, moteur().begin() as cnx:
+        position = cnx.execute(select(func.coalesce(func.max(chatbots.c.position), -1))).scalar() + 1
+        cnx.execute(insert(chatbots).values(site_id=site_id, position=position, config=site))
+        cnx.execute(insert(connaissances).values(site_id=site_id))
     return site
 
 
 def modifier(site_id, champs):
     with _verrou:
-        sites = lister()
-        site = next((s for s in sites if s["site_id"] == site_id), None)
+        site = trouver(site_id)
         if site is None:
             return None
         site.update(champs)
         site["origin"] = origine(site["url"])
-        _ecrire(CONFIG, {"sites": sites})
+        with moteur().begin() as cnx:
+            cnx.execute(update(chatbots).where(chatbots.c.site_id == site_id).values(config=site))
     return site
 
 
 def supprimer(site_id):
-    with _verrou:
-        _ecrire(CONFIG, {"sites": [s for s in lister() if s["site_id"] != site_id]})
-        vider(site_id)
+    with _verrou, moteur().begin() as cnx:
+        cnx.execute(delete(chatbots).where(chatbots.c.site_id == site_id))
+        cnx.execute(delete(connaissances).where(connaissances.c.site_id == site_id))
+
+
+def lire(site_id, champ):
+    """Lit un champ des connaissances d'un site (passages, profil, etat, vecteurs, version)."""
+    with moteur().connect() as cnx:
+        return cnx.execute(select(connaissances.c[champ])
+                           .where(connaissances.c.site_id == site_id)).scalar()
+
+
+def ecrire(site_id, **champs):
+    """Met à jour les connaissances d'un site, et seulement les siennes."""
+    if not ID_VALIDE.match(site_id):
+        raise ValueError("Identifiant invalide")
+    with moteur().begin() as cnx:
+        resultat = cnx.execute(update(connaissances)
+                               .where(connaissances.c.site_id == site_id).values(**champs))
+        if resultat.rowcount == 0:
+            raise ValueError("Chatbot inconnu")
 
 
 def vider(site_id):
-    """Efface les connaissances d'un site (et seulement les siennes)."""
-    if not ID_VALIDE.match(site_id):
-        raise ValueError("Identifiant invalide")
-    shutil.rmtree(DATA / site_id, ignore_errors=True)
+    ecrire(site_id, version=None, vecteurs=None, passages=None, profil=None, etat=None)
 
 
 def noter_etat(site_id, etat, **infos):
     with _verrou:
         ancien = lire_etat(site_id)
         ancien.pop("erreur", None)
-        _ecrire(DATA / site_id / "status.json", {**ancien, "etat": etat, **infos})
+        ecrire(site_id, etat={**ancien, "etat": etat, **infos})
 
 
 def lire_etat(site_id):
-    etat = _lire(DATA / site_id / "status.json", None)
+    etat = lire(site_id, "etat")
     if etat is not None:
-        return etat
-    passages = _lire(DATA / site_id / "metadata.json", None)
+        return dict(etat)
+    passages = lire(site_id, "passages")
     if passages is None:
         return {"etat": "en_attente", "pages": 0, "passages": 0, "date": None}
     # index créé avant le tableau de bord : la date n'est pas connue

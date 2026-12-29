@@ -1,42 +1,37 @@
-"""Statistiques d'utilisation réelles (SQLite). Aucun texte de conversation n'est enregistré."""
+"""Statistiques d'utilisation réelles. Aucun texte de conversation n'est enregistré."""
 import hashlib
-import sqlite3
 import time
-from contextlib import closing
 
-from app import registre
+from sqlalchemy import case, delete, func, insert, select
 
-
-def _base():
-    registre.DATA.mkdir(exist_ok=True)
-    base = sqlite3.connect(registre.DATA / "stats.db", timeout=5)
-    base.execute("""CREATE TABLE IF NOT EXISTS messages (
-        date REAL, site_id TEXT, conversation TEXT, duree REAL, reussi INTEGER)""")
-    return base
+from app.db import messages, moteur
 
 
 def enregistrer(site_id, session_id, duree, reussi):
     """Une panne des statistiques ne doit jamais bloquer le chatbot."""
     try:
         conversation = hashlib.sha256(session_id.encode()).hexdigest()[:16] if session_id else None
-        with closing(_base()) as base, base:
-            base.execute("INSERT INTO messages VALUES (?, ?, ?, ?, ?)",
-                         (time.time(), site_id, conversation, duree, int(reussi)))
+        with moteur().begin() as cnx:
+            cnx.execute(insert(messages).values(date=time.time(), site_id=site_id,
+                                                conversation=conversation, duree=duree,
+                                                reussi=int(reussi)))
     except Exception as e:
-        print("Erreur statistiques :", e)
+        print("Erreur statistiques :", type(e).__name__)
 
 
 def resumer():
     """Totaux par site : conversations, messages, temps moyen des réussites, échecs."""
-    with closing(_base()) as base:
-        lignes = base.execute("""
-            SELECT site_id, COUNT(DISTINCT conversation), COUNT(*),
-                   AVG(CASE WHEN reussi = 1 THEN duree END), SUM(reussi = 0)
-            FROM messages GROUP BY site_id""").fetchall()
-    return {site_id: {"conversations": c, "messages": m, "temps_moyen": t, "echecs": e}
-            for site_id, c, m, t, e in lignes}
+    m = messages.c
+    requete = select(m.site_id,
+                     func.count(func.distinct(m.conversation)),
+                     func.count(),
+                     func.avg(case((m.reussi == 1, m.duree))),
+                     func.sum(1 - m.reussi)).group_by(m.site_id)
+    with moteur().connect() as cnx:
+        return {site_id: {"conversations": c, "messages": n, "temps_moyen": t, "echecs": e}
+                for site_id, c, n, t, e in cnx.execute(requete)}
 
 
 def effacer(site_id):
-    with closing(_base()) as base, base:
-        base.execute("DELETE FROM messages WHERE site_id = ?", (site_id,))
+    with moteur().begin() as cnx:
+        cnx.execute(delete(messages).where(messages.c.site_id == site_id))

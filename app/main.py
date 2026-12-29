@@ -1,8 +1,6 @@
-import json
 import os
 import time
 from collections import defaultdict
-from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -122,8 +120,7 @@ def configuration(site_id: str):
     site = registre.trouver(site_id)
     if site is None:
         raise HTTPException(404, "Site inconnu")
-    fichier = registre.DATA / site_id / "profile.json"
-    profil = json.loads(fichier.read_text(encoding="utf-8")) if fichier.exists() else {}
+    profil = registre.lire(site_id, "profil") or {}
     return {"active": site["active"],
             "title": f"Assistant {site['name']}",
             "color": site.get("color", ""),

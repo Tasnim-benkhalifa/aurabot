@@ -1,19 +1,18 @@
-import json
-import os
-import threading
 import time
-from pathlib import Path
+import uuid
 
 import faiss
 import numpy as np
 from dotenv import load_dotenv
 from google import genai
 from google.genai import errors
+from sqlalchemy import select
+
+from app import registre
+from app.db import connaissances, moteur
 
 load_dotenv()
 client = genai.Client()
-DATA = Path("data")
-verrou_index = threading.Lock()  # lecture et remplacement d'un index
 
 
 def decouper(texte, taille=200, chevauchement=40):
@@ -50,20 +49,29 @@ def construire_index(site_id, pages, progres=lambda *a: None):
     index = faiss.IndexFlatIP(vecteurs.shape[1])
     index.add(vecteurs)
 
-    dossier = DATA / site_id
-    dossier.mkdir(parents=True, exist_ok=True)
-    faiss.write_index(index, str(dossier / "index.tmp"))
-    (dossier / "metadata.tmp").write_text(
-        json.dumps(passages, ensure_ascii=False, indent=2), encoding="utf-8")
-    with verrou_index:
-        os.replace(dossier / "index.tmp", dossier / "index.faiss")
-        os.replace(dossier / "metadata.tmp", dossier / "metadata.json")
+    # une seule transaction : en cas d'échec, l'ancien index reste en place
+    registre.ecrire(site_id, version=uuid.uuid4().hex,
+                    vecteurs=faiss.serialize_index(index).tobytes(), passages=passages)
     return len(passages)
 
 
+_cache = {}
+
+
 def charger_index(site_id):
-    dossier = DATA / site_id
-    with verrou_index:
-        index = faiss.read_index(str(dossier / "index.faiss"))
-        passages = json.loads((dossier / "metadata.json").read_text(encoding="utf-8"))
-    return index, passages
+    """Garde l'index en mémoire et ne le relit que s'il a changé."""
+    version = registre.lire(site_id, "version")
+    if version is None:
+        raise ValueError("Site non indexé")
+    cle = (site_id, version)
+    if cle not in _cache:
+        with moteur().connect() as cnx:  # vecteurs et passages lus ensemble
+            ligne = cnx.execute(select(connaissances.c.version, connaissances.c.vecteurs,
+                                       connaissances.c.passages)
+                                .where(connaissances.c.site_id == site_id)).one()
+        for ancienne in [k for k in _cache if k[0] == site_id]:
+            del _cache[ancienne]
+        cle = (site_id, ligne.version)
+        _cache[cle] = (faiss.deserialize_index(np.frombuffer(ligne.vecteurs, dtype="uint8")),
+                       ligne.passages)
+    return _cache[cle]
